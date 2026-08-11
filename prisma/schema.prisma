@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  name         String?
+  timezone     String     @default("UTC")
+  createdAt    DateTime   @default(now())
+  habits       Habit[]
+  reminders    Reminder[]
+}
+
+model Habit {
+  id            String     @id @default(cuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  description   String?
+  color         String     @default("#6366f1")
+  // Weekdays (0=Sun..6=Sat) this habit is scheduled on. Empty = every day.
+  frequencyDays Int[]      @default([])
+  archivedAt    DateTime?
+  createdAt     DateTime   @default(now())
+  logs          HabitLog[]
+  reminders     Reminder[]
+
+  @@index([userId])
+}
+
+model HabitLog {
+  id        String   @id @default(cuid())
+  habitId   String
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  completed Boolean  @default(true)
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@unique([habitId, date])
+  @@index([habitId])
+}
+
+model Reminder {
+  id      String  @id @default(cuid())
+  userId  String
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // null habitId = reminder covers all of the user's habits
+  habitId String?
+  habit   Habit?  @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  // "HH:MM" in the user's timezone
+  timeOfDay  String
+  daysOfWeek Int[]   @default([0, 1, 2, 3, 4, 5, 6])
+  enabled    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
